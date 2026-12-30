@@ -33,7 +33,8 @@ Test-Step "Register - starting balance 0" {
 }
 
 Test-Step "Admin login" {
-    $body = @{ username = "admin"; password = "admin123" } | ConvertTo-Json
+    if (-not $env:ADMIN_PASSWORD) { throw "Set ADMIN_PASSWORD to run the admin tests" }
+    $body = @{ username = "admin"; password = $env:ADMIN_PASSWORD } | ConvertTo-Json
     $r = Invoke-RestMethod -Uri "$Base/auth/login" -Method POST -Body $body -ContentType "application/json"
     if (-not $r.user.isAdmin) { throw "admin not flagged as admin" }
     $script:adminToken = $r.token
