@@ -10,8 +10,15 @@ dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+// Never fall back to a fixed secret: anyone who reads the code could forge tokens.
+// Without JWT_SECRET a random per-process secret is used, so sessions end on restart.
 const JWT_SECRET =
-  process.env.JWT_SECRET || "world_cup_betting_secret_key_2026_!";
+  process.env.JWT_SECRET || require("crypto").randomBytes(48).toString("hex");
+if (!process.env.JWT_SECRET) {
+  console.warn(
+    "[Security] JWT_SECRET is not set: using a random secret, users will be signed out on every restart.",
+  );
+}
 
 app.use(cors());
 app.use(express.json());
@@ -125,22 +132,11 @@ app.post("/api/auth/login", async (req, res) => {
     }
 
     const user = db.getUserByUsername(username);
-    console.log("LOGIN ATTEMPT");
-    console.log("username:", username);
-    console.log("user found:", !!user);
-
-    if (user) {
-      console.log("hash:", user.passwordHash);
-    }
-
-    const isMatch = await bcrypt.compare(password, user.passwordHash);
-
-    console.log("password:", password);
-    console.log("isMatch:", isMatch);
-    if (!user) {
+    if (!user || !user.passwordHash) {
       return res.status(400).json({ message: "Invalid username or password." });
     }
 
+    const isMatch = await bcrypt.compare(password, user.passwordHash);
     if (!isMatch) {
       return res.status(400).json({ message: "Invalid username or password." });
     }

@@ -13,6 +13,9 @@ services:
       - key: JWT_SECRET
         sync: false
         description: "Secure random string for JWT token signing"
+      - key: ADMIN_PASSWORD
+        sync: false
+        description: "Password for the built-in 'admin' account (required to sign in as admin)"
       - key: CLOUD_DB_URL
         sync: false
         description: "The full Firebase Realtime Database REST URL with /data.json at the end (optional)"

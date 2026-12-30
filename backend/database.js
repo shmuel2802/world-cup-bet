@@ -8,8 +8,21 @@ const DB_PATH = path.join(__dirname, "db.json");
 const CLOUD_DB_URL = process.env.CLOUD_DB_URL;
 
 let inMemoryData = null;
-const DEFAULT_ADMIN_PASSWORD_HASH =
-  "$2b$10$jRGgvT5uxNcJjwL38z/FA.QF8gW4hKTmzJo6CazrsBuCsA1HRwthS"; // admin123 בפורמט $2b$
+// Hash of the old hard-coded default admin password. Any admin account that still
+// uses it is reset below, so the public default can no longer be used to sign in.
+const LEGACY_DEFAULT_ADMIN_HASH =
+  "$2b$10$jRGgvT5uxNcJjwL38z/FA.QF8gW4hKTmzJo6CazrsBuCsA1HRwthS";
+
+// The "admin" account password comes only from the ADMIN_PASSWORD environment
+// variable. Without it, the "admin" account has no password and cannot sign in.
+const ADMIN_PASSWORD_HASH = process.env.ADMIN_PASSWORD
+  ? require("bcryptjs").hashSync(process.env.ADMIN_PASSWORD, 10)
+  : null;
+if (!ADMIN_PASSWORD_HASH) {
+  console.warn(
+    "[Security] ADMIN_PASSWORD is not set: the 'admin' account cannot sign in.",
+  );
+}
 // Initialize the database with seed data if it doesn't exist
 function getSeedData() {
   const seedData = {
@@ -17,7 +30,7 @@ function getSeedData() {
       {
         id: "admin-id",
         username: "admin",
-        passwordHash: DEFAULT_ADMIN_PASSWORD_HASH,
+        passwordHash: ADMIN_PASSWORD_HASH,
         isAdmin: true,
         balance: 0,
         winRate: 0,
@@ -70,7 +83,7 @@ function ensureSystemData(data) {
     data.users.push({
       id: "admin-id",
       username: "admin",
-      passwordHash: DEFAULT_ADMIN_PASSWORD_HASH, // admin123
+      passwordHash: ADMIN_PASSWORD_HASH,
       isAdmin: true,
       balance: 0,
       winRate: 0,
@@ -85,7 +98,13 @@ function ensureSystemData(data) {
     data.users[adminIndex] = {
       id: existingAdmin.id || "admin-id",
       username: "admin",
-      passwordHash: DEFAULT_ADMIN_PASSWORD_HASH, // admin123
+      // ADMIN_PASSWORD wins when set; otherwise keep the stored password,
+      // unless it is the old public default, which is removed.
+      passwordHash:
+        ADMIN_PASSWORD_HASH ||
+        (existingAdmin.passwordHash !== LEGACY_DEFAULT_ADMIN_HASH
+          ? existingAdmin.passwordHash || null
+          : null),
       isAdmin: true,
       balance:
         typeof existingAdmin.balance === "number" ? existingAdmin.balance : 0,
